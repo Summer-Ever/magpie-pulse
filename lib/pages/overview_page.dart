@@ -247,6 +247,7 @@ class _TopCardState extends State<_TopCard> {
                 for (var i = 0; i < sorted.length && i < 5; i++)
                   RankRow(
                     name: _models ? sorted[i].name : widget.state.agentName(sorted[i].name),
+                    sub: _models ? _origin(sorted[i]) : null,
                     value: '${compactNum(sorted[i].calls)} 次',
                     fraction: max <= 0 ? 0 : sorted[i].calls / max,
                     color: color,
@@ -254,6 +255,43 @@ class _TopCardState extends State<_TopCard> {
               ],
             ),
     );
+  }
+
+  String? _origin(Breakdown b) {
+    final provider = b.provider.isEmpty ? '' : widget.state.providerName(b.provider);
+    var account = accountName(b.account);
+    if (account.isEmpty) account = accountName(_fallbackAccount(b));
+    if (account.isEmpty) account = _fallbackQuotaUser(b);
+    if (widget.state.hideAccounts) account = maskAll(account);
+    if (provider.isEmpty) return account.isEmpty ? null : account;
+    if (account.isEmpty) return provider;
+    return '$provider · $account';
+  }
+
+  /// When the model row has no host, borrow the provider's account from the
+  /// usage payload so single-account providers are labelled too.
+  String _fallbackAccount(Breakdown b) {
+    if (b.provider.isEmpty) return '';
+    final peers = [
+      for (final a in widget.usage.accounts)
+        if (a.provider == b.provider && a.account.isNotEmpty) a,
+    ];
+    if (peers.isEmpty) return '';
+    peers.sort((x, y) => y.calls.compareTo(x.calls));
+    return peers.first.account;
+  }
+
+  /// Usage sometimes drops the account (e.g. Trae CN reports `..`); fall back
+  /// to the quotas payload when the provider has exactly one named account.
+  String _fallbackQuotaUser(Breakdown b) {
+    if (b.provider.isEmpty) return '';
+    final users = <String>{};
+    for (final q in widget.state.quotas) {
+      if (q.provider != b.provider) continue;
+      final u = accountName(q.user ?? '');
+      if (u.isNotEmpty) users.add(u);
+    }
+    return users.length == 1 ? users.first : '';
   }
 
   Widget _seg(String label, bool models) {
@@ -320,9 +358,9 @@ class _ConnectCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            _step(context, '1', '在电脑上用普通终端运行 magpie web --lan --no-open --addr 0.0.0.0:8100'),
+            _step(context, '1', '在 Magpie 里打开 设置 › 网络与共享 › 在局域网共享，或运行 magpie lan on'),
             const SizedBox(height: 9),
-            _step(context, '2', '把终端显示的地址（如 http://192.168.1.8:8100）和密钥填进设置'),
+            _step(context, '2', '把电脑的局域网地址（如 http://192.168.1.8:3425）和网关密钥填进设置'),
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
@@ -379,8 +417,8 @@ class _TipsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _line(context, '手机和电脑要在同一个 Wi-Fi 下。'),
-          _line(context, '密钥是启动 magpie web 时用的 MAGPIE_WEB_KEY，只需填一次。'),
-          _line(context, '地址和密钥只保存在这台手机上。'),
+          _line(context, '用 Magpie 自带的网关（3425），在设置里打开「在局域网共享」即可。'),
+          _line(context, '密钥是网关密钥 sk-magpie-key-…，只保存在这台手机上。'),
         ],
       ),
     );

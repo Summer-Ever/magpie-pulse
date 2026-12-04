@@ -5,8 +5,8 @@ import 'package:magpie_pulse/data/api.dart';
 import 'package:magpie_pulse/core/format.dart';
 
 Future<void> main(List<String> args) async {
-  final server = args.isNotEmpty ? args[0] : 'http://192.168.1.8:8100';
-  final key = args.length > 1 ? args[1] : 'PhoneView-2026-magpie-8x';
+  final server = args.isNotEmpty ? args[0] : 'http://127.0.0.1:3425';
+  final key = args.length > 1 ? args[1] : 'sk-magpie-key-…';
   final api = MagpieApi(server, key);
   try {
     final t = await api.today();

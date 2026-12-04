@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:magpie_pulse/core/app_settings.dart';
 import 'package:magpie_pulse/core/format.dart';
+import 'package:magpie_pulse/core/quota_prefs.dart';
+import 'package:magpie_pulse/data/models.dart';
 
 void main() {
   test('server address is normalized', () {
@@ -9,6 +11,9 @@ void main() {
     expect(AppSettings.normalizeServer('810019http://192.168.1.8:8100'),
         'http://192.168.1.8:8100');
     expect(AppSettings.normalizeServer(''), '');
+    // no port typed: the gateway's port is added
+    expect(AppSettings.normalizeServer('192.168.1.8'), 'http://192.168.1.8:3425');
+    expect(AppSettings.normalizeServer('http://192.168.1.8'), 'http://192.168.1.8:3425');
   });
 
   test('compact numbers read well', () {
@@ -29,5 +34,68 @@ void main() {
     expect(fmtMs(842), '842ms');
     expect(fmtMs(1530), '1.5s');
     expect(fmtMs(null), '—');
+  });
+
+  test('quota keys are stable and distinct per account', () {
+    final a = QuotaEntry.fromJson({
+      'provider': 'workbuddy',
+      'name': 'WorkBuddy',
+      'user': '159****5595',
+      'windows': [],
+    });
+    final b = QuotaEntry.fromJson({
+      'provider': 'workbuddy',
+      'name': 'WorkBuddy',
+      'user': 'na',
+      'windows': [],
+    });
+    final a2 = QuotaEntry.fromJson({
+      'provider': 'workbuddy',
+      'name': 'WorkBuddy',
+      'user': '159****5595',
+      'windows': [
+        {'name': 'Credits', 'used': 10, 'amount': 1, 'limit': 10},
+      ],
+    });
+    expect(a.key, a2.key);
+    expect(a.key, isNot(b.key));
+    expect(a.key, startsWith('q'));
+  });
+
+  test('quota prefs apply order, keep new items last, drop hidden', () {
+    const prefs = QuotaPrefs(order: ['qb', 'qa'], hidden: {'qc'});
+    final items = ['qa', 'qb', 'qc', 'qd'];
+    final out = prefs.arrange(items, (e) => e);
+    expect(out, ['qb', 'qa', 'qd']);
+  });
+
+  test('hiding and restoring keeps order intact', () {
+    const prefs = QuotaPrefs(order: ['qa', 'qb', 'qc']);
+    final hidden = prefs.withHidden('qb', true);
+    expect(hidden.arrange(['qa', 'qb', 'qc'], (e) => e), ['qa', 'qc']);
+    final shown = hidden.withHidden('qb', false);
+    expect(shown.arrange(['qa', 'qb', 'qc'], (e) => e), ['qa', 'qb', 'qc']);
+  });
+
+  test('model breakdown carries provider and account', () {
+    final b = Breakdown.fromJson({
+      'name': 'deepseek-v4.1-flash',
+      'provider': 'workbuddy',
+      'host': '159****5595',
+      'calls': 670,
+    });
+    expect(b.provider, 'workbuddy');
+    expect(b.account, '159****5595');
+    expect(b.calls, 670);
+  });
+
+  test('account names are readable and fully maskable', () {
+    expect(accountName('iam::9ff44a61:user:xiazhen3389'), 'xiazhen3389');
+    expect(accountName('natsushin2023@gmail.com'), 'natsushin2023@gmail.com');
+    expect(accountName('..'), '');
+    expect(accountName(''), '');
+    expect(maskAll('xiazhen3389'), '•••••••••••');
+    expect(maskAll('用户9916626807').length, '用户9916626807'.length);
+    expect(maskAll(''), '');
   });
 }

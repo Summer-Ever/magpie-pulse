@@ -142,8 +142,8 @@ class _SetupPageState extends State<SetupPage> {
         ),
         const SizedBox(height: 14),
         SectionCard(
-          title: 'Magpie 地址',
-          caption: '电脑上运行 magpie web 时显示的地址',
+          title: '网关地址',
+          caption: '电脑的局域网地址，默认 3425 端口',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -154,7 +154,7 @@ class _SetupPageState extends State<SetupPage> {
                 enableSuggestions: false,
                 style: monoStyle(13.5, color: context.textColor),
                 decoration: const InputDecoration(
-                  hintText: 'http://192.168.1.8:8100',
+                  hintText: 'http://192.168.1.8:3425',
                   prefixIcon: Icon(Icons.computer_rounded, size: 19),
                 ),
               ),
@@ -166,7 +166,7 @@ class _SetupPageState extends State<SetupPage> {
                 enableSuggestions: false,
                 style: monoStyle(13.5, color: context.textColor),
                 decoration: InputDecoration(
-                  hintText: 'MAGPIE_WEB_KEY 密钥',
+                  hintText: '网关密钥（sk-magpie-key-…）',
                   prefixIcon: const Icon(Icons.key_rounded, size: 19),
                   suffixIcon: IconButton(
                     onPressed: () => setState(() => _obscure = !_obscure),
@@ -282,11 +282,14 @@ class _HelpCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SectionCard(
-      title: '怎么在电脑上启动',
-      caption: '普通 CMD 或 PowerShell 里执行',
+      title: '怎么打开局域网访问',
+      caption: '用 Magpie 自带的网关，不用另开服务',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _line(context, '1', '在 Magpie 窗口里打开 设置 › 网络与共享 › 在局域网共享；'
+              '或在终端执行下面这行。'),
+          const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             decoration: BoxDecoration(
@@ -295,18 +298,50 @@ class _HelpCard extends StatelessWidget {
               border: Border.all(color: context.line),
             ),
             child: SelectableText(
-              'set MAGPIE_WEB_KEY=你的密钥\nmagpie web --lan --no-open --addr 0.0.0.0:8100',
-              style: monoStyle(12, color: context.textColor).copyWith(height: 1.6),
+              'magpie lan on',
+              style: monoStyle(12.5, color: context.textColor).copyWith(height: 1.5),
             ),
           ),
+          const SizedBox(height: 12),
+          _line(context, '2', '复制网关密钥：设置 › 网关密钥里那条 sk-magpie-key-… '
+              '（或运行 magpie gateway-key list 查看）。'),
+          const SizedBox(height: 8),
+          _line(context, '3', '上面填电脑的局域网地址（例如 http://192.168.1.8:3425）和这个密钥。'),
           const SizedBox(height: 10),
           Text(
-            '启动后终端会打印手机可访问的地址。手机与电脑需连同一个 Wi-Fi；'
-            '该链接能看到也能修改 Magpie，请勿在公共网络使用。',
+            '手机和电脑需连同一个 Wi-Fi。这个密钥能读取用量和额度；'
+            '想更保险，可用 magpie gateway-key add 手机 --read-only 建一条只读密钥。',
             style: TextStyle(fontSize: 12, color: context.subColor, height: 1.5),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _line(BuildContext context, String n, String text) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 18,
+          height: 18,
+          margin: const EdgeInsets.only(top: 1),
+          decoration: BoxDecoration(
+            color: context.accent.withValues(alpha: 0.13),
+            shape: BoxShape.circle,
+          ),
+          child: Center(
+            child: Text(n,
+                style: TextStyle(
+                    fontSize: 10.5, fontWeight: FontWeight.w700, color: context.accent)),
+          ),
+        ),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(text,
+              style: TextStyle(fontSize: 12.5, color: context.textColor, height: 1.45)),
+        ),
+      ],
     );
   }
 }

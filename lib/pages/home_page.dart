@@ -173,6 +173,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         actions: [
           IconButton(
+            tooltip: s.hideAccounts ? '显示账号名' : '隐藏账号名',
+            onPressed: s.toggleAccounts,
+            icon: Icon(
+              s.hideAccounts ? Icons.visibility_rounded : Icons.visibility_off_rounded,
+              size: 21,
+              color: context.subColor,
+            ),
+          ),
+          IconButton(
             tooltip: '刷新',
             onPressed: s.ready ? _refreshTab : () => _go(3),
             icon: Icon(

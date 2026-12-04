@@ -37,6 +37,8 @@ class SeriesPoint {
 
 class Breakdown {
   final String name;
+  final String provider;
+  final String account;
   final int calls;
   final double credits;
   final double cost;
@@ -51,6 +53,8 @@ class Breakdown {
     required this.cost,
     required this.input,
     required this.output,
+    this.provider = '',
+    this.account = '',
     this.ttft,
   });
 
@@ -59,6 +63,8 @@ class Breakdown {
     final t = j['ttft'] ?? j['ttft_ms'];
     return Breakdown(
       name: rawName,
+      provider: _s(j['provider']) ?? '',
+      account: _s(j['host'] ?? j['account']) ?? '',
       calls: _i(j['calls']),
       credits: _n(j['credits']),
       cost: _n(j['cost']),
@@ -67,6 +73,20 @@ class Breakdown {
       ttft: t is num ? t.toDouble() : double.tryParse('$t'),
     );
   }
+}
+
+class AccountStat {
+  final String provider;
+  final String account;
+  final int calls;
+
+  const AccountStat({required this.provider, required this.account, required this.calls});
+
+  factory AccountStat.fromJson(Map<String, dynamic> j) => AccountStat(
+        provider: _s(j['provider']) ?? '',
+        account: _s(j['account']) ?? '',
+        calls: _i(j['calls']),
+      );
 }
 
 class UsageSummary {
@@ -82,6 +102,7 @@ class UsageSummary {
   final List<Breakdown> agents;
   final List<Breakdown> models;
   final List<Breakdown> providers;
+  final List<AccountStat> accounts;
   final DateTime at;
 
   const UsageSummary({
@@ -97,6 +118,7 @@ class UsageSummary {
     required this.agents,
     required this.models,
     required this.providers,
+    this.accounts = const [],
     required this.at,
   });
 
@@ -117,6 +139,14 @@ class UsageSummary {
       }
     }
 
+    final accounts = <AccountStat>[];
+    final rawAccounts = j['accounts'];
+    if (rawAccounts is List) {
+      for (final e in rawAccounts) {
+        if (e is Map) accounts.add(AccountStat.fromJson(e.cast<String, dynamic>()));
+      }
+    }
+
     return UsageSummary(
       calls: _i(j['calls']),
       errors: _i(j['errors']),
@@ -130,6 +160,7 @@ class UsageSummary {
       agents: list(j['agents']),
       models: list(j['models']),
       providers: list(j['providers']),
+      accounts: accounts,
       at: DateTime.now(),
     );
   }
@@ -189,7 +220,7 @@ class RequestRow {
         model: _s(j['served'] ?? j['model']) ?? '',
         requested: _s(j['req'] ?? j['model']) ?? '',
         status: _s(j['status']),
-        error: _s(j['error']),
+        error: _s(j['err'] ?? j['error']),
         input: _i(j['in']),
         output: _i(j['out']),
         credits: _n(j['credits']),
@@ -259,6 +290,19 @@ class QuotaEntry {
     required this.windows,
     this.readAt,
   });
+
+  /// Stable id for remembering order and visibility across restarts.
+  /// Hashed so account identifiers never land in local storage.
+  String get key => 'q${_fnv([provider, user ?? '', plan ?? '', name].join('|'))}';
+
+  static String _fnv(String s) {
+    var h = 0x811c9dc5;
+    for (final c in s.codeUnits) {
+      h ^= c;
+      h = (h * 0x01000193) & 0xffffffff;
+    }
+    return h.toRadixString(16).padLeft(8, '0');
+  }
 
   factory QuotaEntry.fromJson(Map<String, dynamic> j) {
     final wins = <QuotaWindow>[];

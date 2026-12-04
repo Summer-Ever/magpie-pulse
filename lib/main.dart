@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/app_settings.dart';
+import 'core/quota_prefs.dart';
 import 'pages/home_page.dart';
 import 'state/app_state.dart';
 import 'ui/theme.dart';
@@ -8,20 +9,33 @@ import 'ui/theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = await AppSettings.load();
-  runApp(PulseApp(initial: settings));
+  final quotaPrefs = await QuotaPrefs.load();
+  final hideAccounts = await AppState.loadHideAccounts();
+  runApp(PulseApp(initial: settings, quotaPrefs: quotaPrefs, hideAccounts: hideAccounts));
 }
 
 class PulseApp extends StatefulWidget {
   final AppSettings initial;
+  final QuotaPrefs quotaPrefs;
+  final bool hideAccounts;
 
-  const PulseApp({super.key, required this.initial});
+  const PulseApp({
+    super.key,
+    required this.initial,
+    required this.quotaPrefs,
+    required this.hideAccounts,
+  });
 
   @override
   State<PulseApp> createState() => _PulseAppState();
 }
 
 class _PulseAppState extends State<PulseApp> {
-  late final AppState _state = AppState(widget.initial);
+  late final AppState _state = AppState(
+    widget.initial,
+    quotaPrefs: widget.quotaPrefs,
+    hideAccounts: widget.hideAccounts,
+  );
 
   @override
   void dispose() {

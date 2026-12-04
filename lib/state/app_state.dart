@@ -1,16 +1,37 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_settings.dart';
+import '../core/format.dart';
+import '../core/quota_prefs.dart';
 import '../data/api.dart';
 import '../data/models.dart';
 
 class AppState extends ChangeNotifier {
-  AppState(this.settings) : api = MagpieApi(settings.server, settings.key);
+  AppState(
+    this.settings, {
+    this.quotaPrefs = const QuotaPrefs(),
+    this.hideAccounts = false,
+  }) : api = MagpieApi(settings.server, settings.key);
 
   AppSettings settings;
   MagpieApi api;
+  QuotaPrefs quotaPrefs;
+  bool hideAccounts;
+
+  static Future<bool> loadHideAccounts() async {
+    final p = await SharedPreferences.getInstance();
+    return p.getBool('hideAccounts') ?? false;
+  }
+
+  Future<void> toggleAccounts() async {
+    hideAccounts = !hideAccounts;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('hideAccounts', hideAccounts);
+  }
 
   UsageSummary? today;
   List<RequestRow> requests = const [];
@@ -124,7 +145,38 @@ class AppState extends ChangeNotifier {
   }
 
   String agentName(String id) => names.agents[id] ?? id;
-  String providerName(String id) => names.providers[id] ?? id;
+  String providerName(String id) => names.providers[id] ?? prettyId(id);
+
+  List<QuotaEntry> get visibleQuotas => quotaPrefs.arrange(quotas, (q) => q.key);
+  List<QuotaEntry> get hiddenQuotas => [
+        for (final q in quotas)
+          if (quotaPrefs.isHidden(q.key)) q,
+      ];
+
+  Future<void> hideQuota(QuotaEntry q) async {
+    quotaPrefs = quotaPrefs.withHidden(q.key, true);
+    notifyListeners();
+    await quotaPrefs.save();
+  }
+
+  Future<void> showQuota(QuotaEntry q) async {
+    quotaPrefs = quotaPrefs.withHidden(q.key, false);
+    notifyListeners();
+    await quotaPrefs.save();
+  }
+
+  Future<void> reorderQuotas(int oldIndex, int newIndex) async {
+    final list = [...visibleQuotas];
+    if (oldIndex < 0 || oldIndex >= list.length) return;
+    var to = newIndex;
+    if (to > oldIndex) to -= 1;
+    to = to.clamp(0, list.length - 1);
+    final moved = list.removeAt(oldIndex);
+    list.insert(to, moved);
+    quotaPrefs = quotaPrefs.withOrder([for (final q in list) q.key]);
+    notifyListeners();
+    await quotaPrefs.save();
+  }
 
   @override
   void dispose() {

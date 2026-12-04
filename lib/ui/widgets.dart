@@ -400,6 +400,7 @@ class _Bar extends StatelessWidget {
 
 class RankRow extends StatelessWidget {
   final String name;
+  final String? sub;
   final String value;
   final double fraction;
   final Color color;
@@ -407,6 +408,7 @@ class RankRow extends StatelessWidget {
   const RankRow({
     super.key,
     required this.name,
+    this.sub,
     required this.value,
     required this.fraction,
     required this.color,
@@ -422,10 +424,22 @@ class RankRow extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: monoStyle(12.5, color: context.textColor)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: monoStyle(12.5, color: context.textColor)),
+                    if (sub != null && sub!.isNotEmpty) ...[
+                      const SizedBox(height: 1),
+                      Text(sub!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10.5, color: context.subColor)),
+                    ],
+                  ],
+                ),
               ),
               const SizedBox(width: 10),
               Text(value,

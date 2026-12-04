@@ -1,6 +1,9 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppSettings {
+  /// Magpie's own gateway port; the app talks to it directly.
+  static const defaultPort = 3425;
+
   final String server;
   final String key;
   final int liveSeconds;
@@ -26,6 +29,11 @@ class AppSettings {
     while (s.endsWith('/')) {
       s = s.substring(0, s.length - 1);
     }
+    // no port typed: assume the gateway's
+    final afterScheme = s.indexOf('://') + 3;
+    final rest = s.substring(afterScheme);
+    final hasPort = rest.contains(':');
+    if (!hasPort) s = '$s:$defaultPort';
     return s;
   }
 

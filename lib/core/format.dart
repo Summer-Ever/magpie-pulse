@@ -161,3 +161,22 @@ String prettyId(String? id) {
       .map((w) => w.length <= 3 ? w.toUpperCase() : w[0].toUpperCase() + w.substring(1))
       .join(' ');
 }
+
+/// The readable account handle from a gateway value: `iam::…:user:name`
+/// becomes `name`; empty and the `..` placeholder mean unknown.
+String accountName(String raw) {
+  final s = raw.trim();
+  if (s.isEmpty || s == '..') return '';
+  if (s.startsWith('iam::')) {
+    final i = s.lastIndexOf(':');
+    if (i >= 0 && i + 1 < s.length) return s.substring(i + 1);
+  }
+  return s;
+}
+
+/// Fully masks an account name: every character becomes a dot.
+String maskAll(String raw) {
+  final s = raw.trim();
+  if (s.isEmpty) return '';
+  return List.filled(s.runes.length, '•').join();
+}
