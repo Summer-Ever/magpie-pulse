@@ -102,13 +102,21 @@ class OverviewPage extends StatelessWidget {
   }
 }
 
-class _HeroCard extends StatelessWidget {
+class _HeroCard extends StatefulWidget {
   final UsageSummary u;
 
   const _HeroCard({required this.u});
 
   @override
+  State<_HeroCard> createState() => _HeroCardState();
+}
+
+class _HeroCardState extends State<_HeroCard> {
+  bool _withCache = false;
+
+  @override
   Widget build(BuildContext context) {
+    final u = widget.u;
     final accent = context.accent;
     final accent2 = context.accent2;
     const white = Colors.white;
@@ -171,9 +179,46 @@ class _HeroCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 2),
-          Text(
-            '输入 ${compactTokens(u.input)} · 输出 ${compactTokens(u.output)} tokens',
-            style: TextStyle(fontSize: 11.5, color: white.withValues(alpha: 0.75)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '输入 ${compactTokens(_withCache ? u.input + u.cacheTokens : u.input)}'
+                  ' · 输出 ${compactTokens(u.output)} tokens',
+                  style: TextStyle(fontSize: 11.5, color: white.withValues(alpha: 0.75)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => setState(() => _withCache = !_withCache),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(7, 3, 8, 3),
+                  decoration: BoxDecoration(
+                    color: white.withValues(alpha: _withCache ? 0.3 : 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _withCache ? Icons.layers_rounded : Icons.layers_outlined,
+                        size: 11,
+                        color: white.withValues(alpha: 0.92),
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        _withCache ? '含缓存' : '不含缓存',
+                        style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: white.withValues(alpha: 0.92)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
           Row(

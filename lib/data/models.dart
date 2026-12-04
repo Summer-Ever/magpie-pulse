@@ -98,6 +98,8 @@ class UsageSummary {
   final double cost;
   final int input;
   final int output;
+  final int cacheRead;
+  final int cacheWrite;
   final List<SeriesPoint> series;
   final List<Breakdown> agents;
   final List<Breakdown> models;
@@ -114,6 +116,8 @@ class UsageSummary {
     required this.cost,
     required this.input,
     required this.output,
+    this.cacheRead = 0,
+    this.cacheWrite = 0,
     required this.series,
     required this.agents,
     required this.models,
@@ -121,6 +125,9 @@ class UsageSummary {
     this.accounts = const [],
     required this.at,
   });
+
+  /// Cache-hit tokens that the plain `input` count leaves out.
+  int get cacheTokens => cacheRead + cacheWrite;
 
   factory UsageSummary.fromJson(Map<String, dynamic> j) {
     List<Breakdown> list(dynamic v) {
@@ -156,6 +163,8 @@ class UsageSummary {
       cost: _n(j['cost']),
       input: _i(j['input']),
       output: _i(j['output']),
+      cacheRead: _i(j['cache_read']),
+      cacheWrite: _i(j['cache_write']),
       series: series,
       agents: list(j['agents']),
       models: list(j['models']),

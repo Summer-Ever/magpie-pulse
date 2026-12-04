@@ -98,4 +98,21 @@ void main() {
     expect(maskAll('用户9916626807').length, '用户9916626807'.length);
     expect(maskAll(''), '');
   });
+
+  test('usage cache tokens stay separate from input', () {
+    final u = UsageSummary.fromJson({
+      'calls': 1,
+      'input': 100,
+      'output': 10,
+      'cache_read': 900,
+      'cache_write': 50,
+      'series': [],
+      'agents': [],
+      'models': [],
+      'providers': [],
+    });
+    expect(u.input, 100);
+    expect(u.output, 10);
+    expect(u.cacheTokens, 950);
+  });
 }
