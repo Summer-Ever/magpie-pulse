@@ -18,6 +18,7 @@ class QuotasPage extends StatefulWidget {
 
 class _QuotasPageState extends State<QuotasPage> {
   bool _showHidden = false;
+  bool _showUsed = false;
 
   AppState get s => widget.state;
 
@@ -57,11 +58,27 @@ class _QuotasPageState extends State<QuotasPage> {
                     children: [
                       if (visible.length > 1)
                         Expanded(
-                          child: Text('拖动右侧手柄调整顺序，卡片菜单可隐藏',
+                          child: Text('拖动手柄排序 · 菜单可隐藏',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 11, color: context.subColor)),
                         )
                       else
                         const Spacer(),
+                      TextButton.icon(
+                        onPressed: () => setState(() => _showUsed = !_showUsed),
+                        icon: const Icon(Icons.swap_vert_rounded, size: 15),
+                        label: Text(_showUsed ? '显示剩余' : '显示已用'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: context.accent,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 30),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          textStyle: const TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
                       Text(
                         s.quotasAt == null ? '读取中…' : '读取于 ${ago(s.quotasAt)}',
                         style: TextStyle(fontSize: 12, color: context.subColor),
@@ -108,6 +125,7 @@ class _QuotasPageState extends State<QuotasPage> {
                     now: now,
                     state: s,
                     dragIndex: i,
+                    showUsed: _showUsed,
                     onHide: () => s.hideQuota(entry),
                   ),
                 );
@@ -149,6 +167,7 @@ class _QuotaCard extends StatelessWidget {
   final DateTime now;
   final AppState state;
   final int dragIndex;
+  final bool showUsed;
   final VoidCallback onHide;
 
   const _QuotaCard({
@@ -156,6 +175,7 @@ class _QuotaCard extends StatelessWidget {
     required this.now,
     required this.state,
     required this.dragIndex,
+    required this.showUsed,
     required this.onHide,
   });
 
@@ -181,7 +201,7 @@ class _QuotaCard extends StatelessWidget {
           ),
         ],
       ),
-      child: _QuotaBody(entry: entry, now: now),
+      child: _QuotaBody(entry: entry, now: now, showUsed: showUsed),
     );
   }
 
@@ -201,8 +221,9 @@ class _QuotaCard extends StatelessWidget {
 class _QuotaBody extends StatelessWidget {
   final QuotaEntry entry;
   final DateTime now;
+  final bool showUsed;
 
-  const _QuotaBody({required this.entry, required this.now});
+  const _QuotaBody({required this.entry, required this.now, required this.showUsed});
 
   @override
   Widget build(BuildContext context) {
@@ -230,7 +251,7 @@ class _QuotaBody extends StatelessWidget {
             ),
           )
         else
-          for (final w in entry.windows) QuotaBar(window: w, now: now),
+          for (final w in entry.windows) QuotaBar(window: w, now: now, showUsed: showUsed),
       ],
     );
   }

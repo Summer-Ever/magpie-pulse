@@ -471,17 +471,29 @@ class RankRow extends StatelessWidget {
 class QuotaBar extends StatelessWidget {
   final QuotaWindow window;
   final DateTime now;
+  final bool showUsed;
 
-  const QuotaBar({super.key, required this.window, required this.now});
+  const QuotaBar({
+    super.key,
+    required this.window,
+    required this.now,
+    this.showUsed = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final used = window.usedAmount;
     final cap = window.cap;
-    final r = ratio(used, cap);
-    final color = r >= 1 ? context.bad : (r >= 0.85 ? context.warn : context.accent);
-    final display = window.display ??
-        '${compactQty(used)} / ${compactQty(cap)}${window.unit != null ? ' ${window.unit}' : ''}';
+    final usedRatio = cap <= 0 ? 0.0 : ratio(used, cap);
+    final remaining = cap <= 0 ? 0.0 : (cap - used).clamp(0.0, cap).toDouble();
+    final shownRatio = showUsed ? usedRatio : 1 - usedRatio;
+    final color = usedRatio >= 1 ? context.bad : (usedRatio >= 0.85 ? context.warn : context.accent);
+    final unit = window.unit != null ? ' ${window.unit}' : '';
+    final display = cap <= 0
+        ? '—'
+        : showUsed
+            ? (window.display ?? '${compactQty(used)} / ${compactQty(cap)}$unit')
+            : '剩余 ${compactQty(remaining)} / ${compactQty(cap)}$unit';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Column(
@@ -512,7 +524,7 @@ class QuotaBar extends StatelessWidget {
                 children: [
                   Container(color: context.line.withValues(alpha: 0.75)),
                   FractionallySizedBox(
-                    widthFactor: r == 0 ? 0.015 : r,
+                    widthFactor: shownRatio <= 0 ? 0.015 : shownRatio,
                     child: Container(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(colors: [color.withValues(alpha: 0.75), color]),
@@ -532,10 +544,10 @@ class QuotaBar extends StatelessWidget {
                   style: TextStyle(fontSize: 10.5, color: context.subColor),
                 ),
               ),
-              Text('${(r * 100).toStringAsFixed(r < 0.1 ? 1 : 0)}%',
+              Text('${(shownRatio * 100).toStringAsFixed(shownRatio < 0.1 ? 1 : 0)}%',
                   style: TextStyle(
                       fontSize: 10.5,
-                      color: r >= 0.85 ? color : context.subColor,
+                      color: usedRatio >= 0.85 ? color : context.subColor,
                       fontWeight: FontWeight.w600)),
             ],
           ),
