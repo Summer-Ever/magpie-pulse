@@ -1,0 +1,312 @@
+import 'package:flutter/material.dart';
+
+import '../core/app_settings.dart';
+import '../core/format.dart';
+import '../data/api.dart';
+import '../state/app_state.dart';
+import '../ui/theme.dart';
+import '../ui/widgets.dart';
+
+class SetupPage extends StatefulWidget {
+  final AppState state;
+
+  const SetupPage({super.key, required this.state});
+
+  @override
+  State<SetupPage> createState() => _SetupPageState();
+}
+
+class _SetupPageState extends State<SetupPage> {
+  late final TextEditingController _server =
+      TextEditingController(text: widget.state.settings.server);
+  late final TextEditingController _key =
+      TextEditingController(text: widget.state.settings.key);
+  late double _interval = widget.state.settings.liveSeconds.toDouble();
+  bool _obscure = true;
+  bool _testing = false;
+  bool _saving = false;
+  String? _result;
+  bool _ok = false;
+
+  AppState get s => widget.state;
+
+  @override
+  void dispose() {
+    _server.dispose();
+    _key.dispose();
+    super.dispose();
+  }
+
+  Future<void> _test() async {
+    final server = AppSettings.normalizeServer(_server.text);
+    final key = _key.text.trim();
+    if (server.isEmpty || key.isEmpty) {
+      setState(() {
+        _ok = false;
+        _result = '请先填写地址和密钥';
+      });
+      return;
+    }
+    setState(() {
+      _testing = true;
+      _result = null;
+    });
+    final api = MagpieApi(server, key);
+    try {
+      final u = await api.probe();
+      if (!mounted) return;
+      setState(() {
+        _ok = true;
+        _result = '连接成功：今日 ${fullNum(u.calls)} 次调用 · ${fmtCredits(u.credits)} 积分';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _ok = false;
+        _result = '连接失败：$e';
+      });
+    } finally {
+      api.close();
+      if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  Future<void> _save() async {
+    final server = AppSettings.normalizeServer(_server.text);
+    final key = _key.text.trim();
+    if (server.isEmpty || key.isEmpty) {
+      setState(() {
+        _ok = false;
+        _result = '请先填写地址和密钥';
+      });
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _result = null;
+    });
+    await s.updateSettings(
+      AppSettings(server: server, key: key, liveSeconds: _interval.round()),
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (s.connectError == null && s.today != null) {
+      setState(() {
+        _ok = true;
+        _result = '已保存并连接，数据会自动刷新';
+      });
+    } else if (s.connectError != null) {
+      setState(() {
+        _ok = false;
+        _result = '保存了，但暂时连不上：${s.connectError}';
+      });
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('设置已保存'), duration: Duration(seconds: 2)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final connected = s.ready && s.today != null && s.todayError == null;
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+      children: [
+        Row(
+          children: [
+            Pill(
+              connected ? '已连接' : (s.ready ? '连接中' : '未连接'),
+              connected ? context.good : (s.ready ? context.warn : context.subColor),
+              dot: true,
+            ),
+            const SizedBox(width: 8),
+            if (connected)
+              Expanded(
+                child: Text(
+                  '今日 ${fullNum(s.today!.calls)} 次 · 更新于 ${ago(s.todayAt)}',
+                  style: TextStyle(fontSize: 12, color: context.subColor),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              )
+            else
+              Expanded(
+                child: Text(
+                  s.connectError ?? '填写下面两项即可连接',
+                  style: TextStyle(fontSize: 12, color: context.subColor),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        SectionCard(
+          title: 'Magpie 地址',
+          caption: '电脑上运行 magpie web 时显示的地址',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: _server,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                enableSuggestions: false,
+                style: monoStyle(13.5, color: context.textColor),
+                decoration: const InputDecoration(
+                  hintText: 'http://192.168.1.8:8100',
+                  prefixIcon: Icon(Icons.computer_rounded, size: 19),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _key,
+                obscureText: _obscure,
+                autocorrect: false,
+                enableSuggestions: false,
+                style: monoStyle(13.5, color: context.textColor),
+                decoration: InputDecoration(
+                  hintText: 'MAGPIE_WEB_KEY 密钥',
+                  prefixIcon: const Icon(Icons.key_rounded, size: 19),
+                  suffixIcon: IconButton(
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                    icon: Icon(
+                      _obscure ? Icons.visibility_rounded : Icons.visibility_off_rounded,
+                      size: 19,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Text('实时刷新',
+                      style: TextStyle(fontSize: 13, color: context.textColor)),
+                  const Spacer(),
+                  Text('每 ${_interval.round()} 秒',
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: context.accent)),
+                ],
+              ),
+              Slider(
+                value: _interval,
+                min: 1,
+                max: 10,
+                divisions: 9,
+                activeColor: context.accent,
+                label: '${_interval.round()}s',
+                onChanged: (v) => setState(() => _interval = v),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _testing || _saving ? null : _test,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        side: BorderSide(color: context.line),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                        foregroundColor: context.textColor,
+                      ),
+                      child: _testing
+                          ? const SizedBox(
+                              width: 17,
+                              height: 17,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('测试连接'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _saving ? null : _save,
+                      child: _saving
+                          ? const SizedBox(
+                              width: 17,
+                              height: 17,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('保存并连接'),
+                    ),
+                  ),
+                ],
+              ),
+              if (_result != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  decoration: BoxDecoration(
+                    color: (_ok ? context.good : context.bad).withValues(alpha: 0.09),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(_ok ? Icons.check_circle_rounded : Icons.error_rounded,
+                          size: 17, color: _ok ? context.good : context.bad),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(_result!,
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: context.textColor,
+                                height: 1.4)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        const _HelpCard(),
+        const SizedBox(height: 18),
+        Center(
+          child: Text('Magpie Pulse 1.0 · 本地局域网直连',
+              style: TextStyle(fontSize: 11, color: context.subColor)),
+        ),
+      ],
+    );
+  }
+}
+
+class _HelpCard extends StatelessWidget {
+  const _HelpCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      title: '怎么在电脑上启动',
+      caption: '普通 CMD 或 PowerShell 里执行',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(
+              color: context.cardAlt,
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: context.line),
+            ),
+            child: SelectableText(
+              'set MAGPIE_WEB_KEY=你的密钥\nmagpie web --lan --no-open --addr 0.0.0.0:8100',
+              style: monoStyle(12, color: context.textColor).copyWith(height: 1.6),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '启动后终端会打印手机可访问的地址。手机与电脑需连同一个 Wi-Fi；'
+            '该链接能看到也能修改 Magpie，请勿在公共网络使用。',
+            style: TextStyle(fontSize: 12, color: context.subColor, height: 1.5),
+          ),
+        ],
+      ),
+    );
+  }
+}
