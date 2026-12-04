@@ -112,7 +112,7 @@ class _HeroCard extends StatefulWidget {
 }
 
 class _HeroCardState extends State<_HeroCard> {
-  bool _withCache = false;
+  bool _withCache = true;
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +145,7 @@ class _HeroCardState extends State<_HeroCard> {
         children: [
           Row(
             children: [
-              Text('今日 · 调用',
+              Text('今日 · Token',
                   style: TextStyle(
                       fontSize: 12, color: white.withValues(alpha: 0.85), fontWeight: FontWeight.w600)),
               const Spacer(),
@@ -169,11 +169,14 @@ class _HeroCardState extends State<_HeroCard> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(fullNum(u.calls), style: numStyle(42, color: white)),
+              Text(
+                compactNum(u.input + u.output + (_withCache ? u.cacheTokens : 0)),
+                style: numStyle(42, color: white),
+              ),
               const SizedBox(width: 6),
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text('次',
+                child: Text('tokens',
                     style: TextStyle(fontSize: 13, color: white.withValues(alpha: 0.75))),
               ),
             ],
@@ -183,8 +186,9 @@ class _HeroCardState extends State<_HeroCard> {
             children: [
               Expanded(
                 child: Text(
-                  '输入 ${compactTokens(_withCache ? u.input + u.cacheTokens : u.input)}'
-                  ' · 输出 ${compactTokens(u.output)} tokens',
+                  '调用 ${fullNum(u.calls)} 次 · 输入 '
+                  '${compactTokens(_withCache ? u.input + u.cacheTokens : u.input)}'
+                  ' · 输出 ${compactTokens(u.output)}',
                   style: TextStyle(fontSize: 11.5, color: white.withValues(alpha: 0.75)),
                 ),
               ),
