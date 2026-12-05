@@ -14,7 +14,7 @@ class AppState extends ChangeNotifier {
     this.settings, {
     this.quotaPrefs = const QuotaPrefs(),
     this.hideAccounts = false,
-  }) : api = MagpieApi(settings.server, settings.key);
+  }) : api = MagpieApi(settings.servers, settings.key);
 
   AppSettings settings;
   MagpieApi api;
@@ -125,13 +125,18 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> updateSettings(AppSettings next) async {
-    final normalized = next.copyWith(server: AppSettings.normalizeServer(next.server));
+    final normalized = next.copyWith(
+      server: AppSettings.normalizeServer(next.server),
+      backup: AppSettings.normalizeServer(next.backup),
+    );
     await normalized.save();
-    final sameHost = normalized.server == settings.server && normalized.key == settings.key;
+    final sameHost = normalized.server == settings.server &&
+        normalized.backup == settings.backup &&
+        normalized.key == settings.key;
     settings = normalized;
     if (!sameHost || !ready) {
       api.close();
-      api = MagpieApi(settings.server, settings.key);
+      api = MagpieApi(settings.servers, settings.key);
       today = null;
       requests = const [];
       quotas = const [];
@@ -142,6 +147,17 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
     if (ready) await refreshAll();
+  }
+
+  /// On backup, retry the LAN endpoint in the background and switch back when
+  /// it answers. Runs quietly so the visible refresh is never slowed.
+  Future<void> probePrimary() async {
+    if (!ready || !api.onBackup) return;
+    final back = await api.probePrimary();
+    if (back) {
+      connectError = null;
+      await refreshAll(quiet: true);
+    }
   }
 
   String agentName(String id) => names.agents[id] ?? id;

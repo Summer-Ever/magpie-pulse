@@ -86,6 +86,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _beat() {
     if (!mounted || !s.ready) return;
     _tick++;
+    // While on the backup endpoint, retry the LAN one every 30s and switch
+    // back as soon as it answers.
+    if (_tick % 30 == 0) s.probePrimary();
     final iv = s.settings.liveSeconds;
     if (iv <= 0) return;
     if (_tab == 1) {
@@ -135,7 +138,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       status = '未连接 · 去设置里填写地址';
     } else if (connected) {
       dotColor = context.good;
-      status = '已连接 · 每 ${s.settings.liveSeconds}s 自动刷新';
+      final via = s.api.hasBackup ? (s.api.onBackup ? '公网备用' : '内网') : '';
+      status = '已连接${via.isEmpty ? '' : ' · $via'} · 每 ${s.settings.liveSeconds}s 自动刷新';
     } else {
       dotColor = context.bad;
       status = latestError ?? '连接异常';

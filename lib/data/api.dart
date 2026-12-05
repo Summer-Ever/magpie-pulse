@@ -7,48 +7,93 @@ import 'models.dart';
 
 class ApiException implements Exception {
   final String message;
-  const ApiException(this.message);
+
+  /// Connection-level failure: another endpoint might still answer.
+  final bool endpoint;
+  const ApiException(this.message, {this.endpoint = false});
   @override
   String toString() => message;
 }
 
 /// Talks to Magpie's own gateway (`:3425`) with a gateway key.
-/// Share it on the LAN with `magpie lan on`; no second web server is needed.
+/// Endpoints are tried in order: the LAN address first, then an optional
+/// public one (e.g. a Cloudflare tunnel). Requests stay on the endpoint that
+/// last worked; when on backup, [probePrimary] retries the LAN address in the
+/// background so recovery never slows a visible request.
 class MagpieApi {
-  final String server;
   final String key;
+  final List<String> servers;
   final http.Client _http = http.Client();
+  int _active = 0;
 
-  MagpieApi(this.server, this.key);
+  MagpieApi(List<String> servers, this.key)
+      : servers = [
+          for (final s in servers)
+            if (s.isNotEmpty) s,
+        ];
 
-  Uri _uri(String path) => Uri.parse('$server$path');
+  bool get hasBackup => servers.length > 1;
+  bool get onBackup => _active > 0;
+  String get activeServer =>
+      servers.isEmpty ? '' : servers[_active.clamp(0, servers.length - 1)];
 
   Future<dynamic> _getJson(String path) async {
+    if (servers.isEmpty) throw const ApiException('请先填写网关地址');
+    final attempts = _active == 0 && hasBackup ? const [0, 1] : [_active];
+    ApiException? last;
+    for (final i in attempts) {
+      try {
+        final v = await _request(servers[i], path, seconds: i == 0 ? 5 : 12);
+        _active = i;
+        return v;
+      } on ApiException catch (e) {
+        last = e;
+        // A wrong key or a non-gateway payload won't be fixed by switching.
+        if (!e.endpoint) rethrow;
+      }
+    }
+    throw last ?? const ApiException('没有可用的网关地址');
+  }
+
+  Future<dynamic> _request(String server, String path, {required int seconds}) async {
     late http.Response res;
     try {
       res = await _http.get(
-        _uri(path),
+        Uri.parse('$server$path'),
         headers: {'authorization': 'Bearer $key', 'accept': 'application/json'},
-      ).timeout(const Duration(seconds: 12));
+      ).timeout(Duration(seconds: seconds));
     } on TimeoutException {
-      throw const ApiException('请求超时，Magpie 可能正忙');
+      throw const ApiException('请求超时，Magpie 可能正忙', endpoint: true);
     } catch (e) {
-      throw ApiException('连不上 Magpie：${_short(e)}');
+      throw ApiException('连不上 Magpie：${_short(e)}', endpoint: true);
     }
     if (res.statusCode == 401 || res.statusCode == 403) {
       throw const ApiException('网关密钥不正确，或该密钥不能读取用量');
     }
     if (res.statusCode == 404) {
-      throw const ApiException('地址上没有 Magpie 网关，请检查端口（默认 3425）');
+      throw const ApiException('地址上没有 Magpie 网关，请检查端口（默认 3425）', endpoint: true);
     }
     if (res.statusCode != 200) {
-      throw ApiException('Magpie 返回 HTTP ${res.statusCode}');
+      throw ApiException('Magpie 返回 HTTP ${res.statusCode}', endpoint: true);
     }
     final text = utf8.decode(res.bodyBytes);
     try {
       return jsonDecode(text);
     } catch (_) {
       throw const ApiException('返回的内容不是 Magpie 网关，请检查地址');
+    }
+  }
+
+  /// Retries the LAN endpoint while on backup. Returns true when it answers.
+  Future<bool> probePrimary() async {
+    if (_active == 0) return true;
+    if (servers.isEmpty) return false;
+    try {
+      await _request(servers[0], '/v1/magpie/usage?period=today', seconds: 3);
+      _active = 0;
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 

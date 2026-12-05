@@ -14,6 +14,9 @@ void main() {
     // no port typed: the gateway's port is added
     expect(AppSettings.normalizeServer('192.168.1.8'), 'http://192.168.1.8:3425');
     expect(AppSettings.normalizeServer('http://192.168.1.8'), 'http://192.168.1.8:3425');
+    // https keeps the standard port (e.g. a Cloudflare tunnel domain)
+    expect(AppSettings.normalizeServer('https://magpie.ai77.top'), 'https://magpie.ai77.top');
+    expect(AppSettings.normalizeServer('https://magpie.ai77.top/'), 'https://magpie.ai77.top');
   });
 
   test('compact numbers read well', () {
@@ -114,5 +117,17 @@ void main() {
     expect(u.input, 100);
     expect(u.output, 10);
     expect(u.cacheTokens, 950);
+  });
+
+  test('settings keep a primary and an optional backup endpoint', () {
+    const a = AppSettings(server: 'http://192.168.1.8:3425', key: 'k');
+    expect(a.servers, ['http://192.168.1.8:3425']);
+    const b = AppSettings(
+      server: 'http://192.168.1.8:3425',
+      backup: 'https://magpie.ai77.top',
+      key: 'k',
+    );
+    expect(b.servers, ['http://192.168.1.8:3425', 'https://magpie.ai77.top']);
+    expect(b.ready, isTrue);
   });
 }

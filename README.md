@@ -29,6 +29,28 @@ magpie gateway-key list
 
 手机安装 APK，在「设置」里填地址（如 `http://192.168.1.8:3425`，不写端口默认 3425）和网关密钥，点「保存并连接」。手机和电脑需在同一个 Wi-Fi。
 
+## 主备地址
+
+设置页有两个地址，共用一条网关密钥：
+
+- **主用 · 内网地址**：如 `http://192.168.1.8:3425`，平时走这条，最快
+- **备用 · 公网地址**（可留空）：如 Cloudflare 隧道的 `https://magpie.ai77.top`
+
+主用连不上（超时、拒绝、5xx、隧道 530）时自动改用备用；之后每 30 秒在后台探测主用，一旦恢复立即切回，探测失败继续留在备用。密钥错误（401/403）不会切换地址。顶部状态会显示「已连接 · 内网」或「已连接 · 公网备用」。
+
+用 Cloudflare 隧道时，`~/.cloudflared/config.yml` 增加一条：
+
+```yaml
+ingress:
+  - hostname: astrbot.ai77.top
+    service: http://localhost:6185
+  - hostname: magpie.ai77.top
+    service: http://localhost:3425
+  - service: http_status:404
+```
+
+然后 `cloudflared tunnel route dns <隧道ID> magpie.ai77.top` 并启动隧道。
+
 > 只读更稳妥：`magpie gateway-key add 手机 --read-only` 建一条只能读用量的密钥。
 > 网关走明文 HTTP，只在可信局域网里使用。
 

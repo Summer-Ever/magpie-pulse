@@ -19,6 +19,8 @@ class SetupPage extends StatefulWidget {
 class _SetupPageState extends State<SetupPage> {
   late final TextEditingController _server =
       TextEditingController(text: widget.state.settings.server);
+  late final TextEditingController _backup =
+      TextEditingController(text: widget.state.settings.backup);
   late final TextEditingController _key =
       TextEditingController(text: widget.state.settings.key);
   late double _interval = widget.state.settings.liveSeconds.toDouble();
@@ -33,12 +35,14 @@ class _SetupPageState extends State<SetupPage> {
   @override
   void dispose() {
     _server.dispose();
+    _backup.dispose();
     _key.dispose();
     super.dispose();
   }
 
   Future<void> _test() async {
     final server = AppSettings.normalizeServer(_server.text);
+    final backup = AppSettings.normalizeServer(_backup.text);
     final key = _key.text.trim();
     if (server.isEmpty || key.isEmpty) {
       setState(() {
@@ -51,13 +55,15 @@ class _SetupPageState extends State<SetupPage> {
       _testing = true;
       _result = null;
     });
-    final api = MagpieApi(server, key);
+    final api = MagpieApi([server, if (backup.isNotEmpty) backup], key);
     try {
       final u = await api.probe();
       if (!mounted) return;
+      final where = api.onBackup ? '备用地址' : (backup.isEmpty ? '' : '主用地址');
       setState(() {
         _ok = true;
-        _result = '连接成功：今日 ${fullNum(u.calls)} 次调用 · ${fmtCredits(u.credits)} 积分';
+        _result = '连接成功${where.isEmpty ? '' : '（$where）'}：'
+            '今日 ${fullNum(u.calls)} 次调用 · ${fmtCredits(u.credits)} 积分';
       });
     } catch (e) {
       if (!mounted) return;
@@ -73,6 +79,7 @@ class _SetupPageState extends State<SetupPage> {
 
   Future<void> _save() async {
     final server = AppSettings.normalizeServer(_server.text);
+    final backup = AppSettings.normalizeServer(_backup.text);
     final key = _key.text.trim();
     if (server.isEmpty || key.isEmpty) {
       setState(() {
@@ -86,7 +93,12 @@ class _SetupPageState extends State<SetupPage> {
       _result = null;
     });
     await s.updateSettings(
-      AppSettings(server: server, key: key, liveSeconds: _interval.round()),
+      AppSettings(
+        server: server,
+        backup: backup,
+        key: key,
+        liveSeconds: _interval.round(),
+      ),
     );
     if (!mounted) return;
     setState(() => _saving = false);
@@ -109,6 +121,7 @@ class _SetupPageState extends State<SetupPage> {
   @override
   Widget build(BuildContext context) {
     final connected = s.ready && s.today != null && s.todayError == null;
+    final via = s.api.hasBackup ? (s.api.onBackup ? '公网备用' : '内网') : '';
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -117,7 +130,7 @@ class _SetupPageState extends State<SetupPage> {
         Row(
           children: [
             Pill(
-              connected ? '已连接' : (s.ready ? '连接中' : '未连接'),
+              connected ? (via.isEmpty ? '已连接' : '已连接 · $via') : (s.ready ? '连接中' : '未连接'),
               connected ? context.good : (s.ready ? context.warn : context.subColor),
               dot: true,
             ),
@@ -143,7 +156,7 @@ class _SetupPageState extends State<SetupPage> {
         const SizedBox(height: 14),
         SectionCard(
           title: '网关地址',
-          caption: '电脑的局域网地址，默认 3425 端口',
+          caption: '内网地址为主，连不上时自动改用备用地址',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -154,8 +167,22 @@ class _SetupPageState extends State<SetupPage> {
                 enableSuggestions: false,
                 style: monoStyle(13.5, color: context.textColor),
                 decoration: const InputDecoration(
+                  labelText: '主用 · 内网地址',
                   hintText: 'http://192.168.1.8:3425',
                   prefixIcon: Icon(Icons.computer_rounded, size: 19),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _backup,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                enableSuggestions: false,
+                style: monoStyle(13.5, color: context.textColor),
+                decoration: const InputDecoration(
+                  labelText: '备用 · 公网地址（可留空）',
+                  hintText: 'https://magpie.ai77.top',
+                  prefixIcon: Icon(Icons.cloud_outlined, size: 19),
                 ),
               ),
               const SizedBox(height: 12),

@@ -5,9 +5,13 @@ import 'package:magpie_pulse/data/api.dart';
 import 'package:magpie_pulse/core/format.dart';
 
 Future<void> main(List<String> args) async {
-  final server = args.isNotEmpty ? args[0] : 'http://127.0.0.1:3425';
-  final key = args.length > 1 ? args[1] : 'sk-magpie-key-…';
-  final api = MagpieApi(server, key);
+  final servers = args.isNotEmpty
+      ? args.take(2).where((a) => a.startsWith('http')).toList()
+      : <String>['http://127.0.0.1:3425'];
+  final key = args.length > 2
+      ? args[2]
+      : (args.length > 1 && !args[1].startsWith('http') ? args[1] : 'sk-magpie-key-…');
+  final api = MagpieApi(servers, key);
   try {
     final t = await api.today();
     print('today: calls=${t.calls} errors=${t.errors} credits=${fmtCredits(t.credits)} '
