@@ -29,6 +29,7 @@ class _SetupPageState extends State<SetupPage> {
   bool _saving = false;
   String? _result;
   bool _ok = false;
+  bool _saveFailed = false;
 
   AppState get s => widget.state;
 
@@ -54,6 +55,7 @@ class _SetupPageState extends State<SetupPage> {
     setState(() {
       _testing = true;
       _result = null;
+      _saveFailed = false;
     });
     final api = MagpieApi([server, if (backup.isNotEmpty) backup], key);
     try {
@@ -91,6 +93,7 @@ class _SetupPageState extends State<SetupPage> {
     setState(() {
       _saving = true;
       _result = null;
+      _saveFailed = false;
     });
     await s.updateSettings(
       AppSettings(
@@ -110,6 +113,7 @@ class _SetupPageState extends State<SetupPage> {
     } else if (s.connectError != null) {
       setState(() {
         _ok = false;
+        _saveFailed = true;
         _result = '保存了，但暂时连不上：${s.connectError}';
       });
     }
@@ -263,7 +267,7 @@ class _SetupPageState extends State<SetupPage> {
                   ),
                 ],
               ),
-              if (_result != null) ...[
+              if (_result != null && !(_saveFailed && connected)) ...[
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -295,7 +299,7 @@ class _SetupPageState extends State<SetupPage> {
         const _HelpCard(),
         const SizedBox(height: 18),
         Center(
-          child: Text('Magpie Pulse 1.0 · 本地局域网直连',
+          child: Text('Magpie Pulse · 内网直连 · 公网备用',
               style: TextStyle(fontSize: 11, color: context.subColor)),
         ),
       ],
@@ -338,6 +342,12 @@ class _HelpCard extends StatelessWidget {
           Text(
             '手机和电脑需连同一个 Wi-Fi。这个密钥能读取用量和额度；'
             '想更保险，可用 magpie gateway-key add 手机 --read-only 建一条只读密钥。',
+            style: TextStyle(fontSize: 12, color: context.subColor, height: 1.5),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '手机开着代理或 VPN 时，建议把本应用排除在 VPN 之外，'
+            '或让局域网地址和备用域名走直连，否则可能连不上。',
             style: TextStyle(fontSize: 12, color: context.subColor, height: 1.5),
           ),
         ],

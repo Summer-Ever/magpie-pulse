@@ -100,6 +100,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         s.loadToday();
         s.loadRecent();
       }
+    } else if (_tab == 3) {
+      if (_tick % 15 == 0) s.loadToday();
     }
   }
 
@@ -113,6 +115,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         s.loadRecent();
       case 2:
         s.loadQuotas();
+      case 3:
+        s.loadToday();
       default:
         break;
     }
@@ -129,8 +133,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final latestError = s.todayError ?? s.liveError ?? s.quotasError ?? s.connectError;
-    final connected = s.ready && latestError == null;
+    // 概览数据能拿到就算连上；某个子请求偶发失败不该把整页标成断开。
+    final connected = s.ready && s.today != null && s.todayError == null;
+    final latestError = s.todayError ?? s.connectError;
     final Color dotColor;
     final String status;
     if (!s.ready) {

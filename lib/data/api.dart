@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 
 import 'models.dart';
 
@@ -23,14 +25,15 @@ class ApiException implements Exception {
 class MagpieApi {
   final String key;
   final List<String> servers;
-  final http.Client _http = http.Client();
+  final http.Client _http;
   int _active = 0;
 
   MagpieApi(List<String> servers, this.key)
       : servers = [
           for (final s in servers)
             if (s.isNotEmpty) s,
-        ];
+        ],
+        _http = _buildClient();
 
   bool get hasBackup => servers.length > 1;
   bool get onBackup => _active > 0;
@@ -39,11 +42,15 @@ class MagpieApi {
 
   Future<dynamic> _getJson(String path) async {
     if (servers.isEmpty) throw const ApiException('请先填写网关地址');
-    final attempts = _active == 0 && hasBackup ? const [0, 1] : [_active];
+    // Stay on the endpoint that last worked, but keep the other one as a
+    // fallback so a dead backup never strands the app.
+    final attempts = !hasBackup
+        ? [_active]
+        : (_active == 0 ? const [0, 1] : const [1, 0]);
     ApiException? last;
     for (final i in attempts) {
       try {
-        final v = await _request(servers[i], path, seconds: i == 0 ? 5 : 12);
+        final v = await _request(servers[i], path, seconds: i == 0 ? 3 : 10);
         _active = i;
         return v;
       } on ApiException catch (e) {
@@ -52,7 +59,11 @@ class MagpieApi {
         if (!e.endpoint) rethrow;
       }
     }
-    throw last ?? const ApiException('没有可用的网关地址');
+    if (last == null) throw const ApiException('没有可用的网关地址');
+    if (servers.length > 1) {
+      throw ApiException('主用和备用都连不上 · ${last.message}', endpoint: true);
+    }
+    throw last;
   }
 
   Future<dynamic> _request(String server, String path, {required int seconds}) async {
@@ -63,9 +74,13 @@ class MagpieApi {
         headers: {'authorization': 'Bearer $key', 'accept': 'application/json'},
       ).timeout(Duration(seconds: seconds));
     } on TimeoutException {
-      throw const ApiException('请求超时，Magpie 可能正忙', endpoint: true);
+      throw ApiException('${_label(server)} 请求超时', endpoint: true);
+    } on HandshakeException {
+      throw ApiException('${_label(server)} 加密连接被中断，换个网络或检查代理', endpoint: true);
+    } on SocketException {
+      throw ApiException('${_label(server)} 网络不通', endpoint: true);
     } catch (e) {
-      throw ApiException('连不上 Magpie：${_short(e)}', endpoint: true);
+      throw ApiException('${_label(server)} 连接失败：${_short(e)}', endpoint: true);
     }
     if (res.statusCode == 401 || res.statusCode == 403) {
       throw const ApiException('网关密钥不正确，或该密钥不能读取用量');
@@ -140,6 +155,52 @@ class MagpieApi {
   static String _short(Object e) {
     final s = e.toString();
     return s.length <= 90 ? s : '${s.substring(0, 90)}…';
+  }
+
+  static String _label(String server) =>
+      server.replaceFirst(RegExp('^https?://'), '');
+
+  static http.Client _buildClient() {
+    final io = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10)
+      ..connectionFactory = _connectV4First;
+    return IOClient(io);
+  }
+
+  /// Prefers IPv4 for hostnames. Some networks (carrier IPv6, proxy TUNs)
+  /// complete the TCP connect but drop the TLS handshake on IPv6, which makes
+  /// a reachable endpoint look dead.
+  static Future<ConnectionTask<Socket>> _connectV4First(
+      Uri uri, String? proxyHost, int? proxyPort) async {
+    if (proxyHost != null) return Socket.startConnect(proxyHost, proxyPort!);
+    final target = await _ipv4For(uri.host) ?? uri.host;
+    final raw = await Socket.startConnect(target, uri.port);
+    final fut = raw.socket.then((s) async {
+      if (uri.scheme != 'https') return s;
+      try {
+        return await SecureSocket.secure(s, host: uri.host)
+            .timeout(const Duration(seconds: 8));
+      } catch (_) {
+        s.destroy();
+        rethrow;
+      }
+    });
+    return ConnectionTask.fromSocket(fut, raw.cancel);
+  }
+
+  static Future<InternetAddress?> _ipv4For(String host) async {
+    final literal = InternetAddress.tryParse(host);
+    if (literal != null) {
+      return literal.type == InternetAddressType.IPv4 ? literal : null;
+    }
+    try {
+      final addrs =
+          await InternetAddress.lookup(host).timeout(const Duration(seconds: 4));
+      for (final a in addrs) {
+        if (a.type == InternetAddressType.IPv4) return a;
+      }
+    } catch (_) {}
+    return null;
   }
 
   void close() => _http.close();

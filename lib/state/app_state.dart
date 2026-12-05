@@ -68,8 +68,7 @@ class AppState extends ChangeNotifier {
       ]);
     } finally {
       loading = false;
-      final errs = [todayError, liveError, quotasError].whereType<String>();
-      if (errs.isNotEmpty) connectError = errs.first;
+      connectError = todayError;
       notifyListeners();
     }
   }
