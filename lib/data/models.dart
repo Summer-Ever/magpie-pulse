@@ -44,6 +44,8 @@ class Breakdown {
   final double cost;
   final int input;
   final int output;
+  final int cacheRead;
+  final int cacheWrite;
   final double? ttft;
 
   const Breakdown({
@@ -53,10 +55,16 @@ class Breakdown {
     required this.cost,
     required this.input,
     required this.output,
+    this.cacheRead = 0,
+    this.cacheWrite = 0,
     this.provider = '',
     this.account = '',
     this.ttft,
   });
+
+  int get cacheTokens => cacheRead + cacheWrite;
+  int get tokensWithoutCache => input + output;
+  int get tokensWithCache => input + output + cacheRead + cacheWrite;
 
   factory Breakdown.fromJson(Map<String, dynamic> j) {
     final rawName = _s(j['name']) ?? _s(j['model']) ?? _s(j['agent']) ?? _s(j['id']) ?? '—';
@@ -70,6 +78,8 @@ class Breakdown {
       cost: _n(j['cost']),
       input: _i(j['input'] ?? j['in']),
       output: _i(j['output'] ?? j['out']),
+      cacheRead: _i(j['cache_read'] ?? j['cacheRead']),
+      cacheWrite: _i(j['cache_write'] ?? j['cacheWrite']),
       ttft: t is num ? t.toDouble() : double.tryParse('$t'),
     );
   }
@@ -100,6 +110,8 @@ class UsageSummary {
   final int output;
   final int cacheRead;
   final int cacheWrite;
+  /// The series bucket: `hour`, `day` or `week`.
+  final String bucket;
   final List<SeriesPoint> series;
   final List<Breakdown> agents;
   final List<Breakdown> models;
@@ -118,6 +130,7 @@ class UsageSummary {
     required this.output,
     this.cacheRead = 0,
     this.cacheWrite = 0,
+    this.bucket = 'hour',
     required this.series,
     required this.agents,
     required this.models,
@@ -165,6 +178,7 @@ class UsageSummary {
       output: _i(j['output']),
       cacheRead: _i(j['cache_read']),
       cacheWrite: _i(j['cache_write']),
+      bucket: _s(j['bucket']) ?? 'hour',
       series: series,
       agents: list(j['agents']),
       models: list(j['models']),

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-/// Compact number: 1.2k / 3.4万 / 1.05M, used where width is scarce.
+/// Compact number: 1.2k / 12.9k / 1.05M, used where width is scarce.
 String compactNum(num n) {
   final v = n.toDouble();
   if (!v.isFinite) return '—';
@@ -17,8 +17,9 @@ String compactNum(num n) {
   final sign = v < 0 ? '-' : '';
   if (abs >= 1e9) return '$sign${trim(abs / 1e9, 2)}B';
   if (abs >= 1e6) return '$sign${trim(abs / 1e6, 2)}M';
-  if (abs >= 1e4) return '$sign${trim(abs / 1e4, 1)}万';
-  if (abs >= 1000) return '$sign${trim(abs, 0)}';
+  // Keep k below M, but don't let 999,95xk round into "1000k".
+  if (abs >= 999950) return '$sign${trim(abs / 1e6, 2)}M';
+  if (abs >= 1000) return '$sign${trim(abs / 1000, 1)}k';
   if (abs >= 100) return '$sign${trim(abs, 0)}';
   if (abs >= 10) return '$sign${trim(abs, 1)}';
   return '$sign${trim(abs, 1)}';
@@ -47,6 +48,30 @@ String _group(int n) {
   }
   return buf.toString();
 }
+
+/// Usage periods the gateway accepts, in selector order.
+const periodLabels = <String, String>{
+  'today': '今日',
+  '7d': '近 7 天',
+  '30d': '近 30 天',
+  'all': '全部',
+};
+
+String periodLabel(String period) => periodLabels[period] ?? period;
+
+/// Short unit for a series bucket, used beside a bar's label.
+String bucketUnit(String bucket) => switch (bucket) {
+      'hour' => '时',
+      'week' => '周',
+      _ => '日',
+    };
+
+/// Long unit for a series bucket, used in a caption.
+String bucketName(String bucket) => switch (bucket) {
+      'hour' => '小时',
+      'week' => '周',
+      _ => '天',
+    };
 
 String fmtCredits(double v) {
   if (!v.isFinite) return '—';

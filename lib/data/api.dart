@@ -112,11 +112,13 @@ class MagpieApi {
     }
   }
 
-  Future<UsageSummary> today() async {
-    final j = await _getJson('/v1/magpie/usage?period=today');
+  Future<UsageSummary> usage({String period = 'today'}) async {
+    final j = await _getJson('/v1/magpie/usage?period=$period');
     if (j is! Map) throw const ApiException('用量数据格式不对');
     return UsageSummary.fromJson(j.cast<String, dynamic>());
   }
+
+  Future<UsageSummary> today() => usage();
 
   Future<List<RequestRow>> recent({int limit = 50}) async {
     final j = await _getJson('/v1/magpie/usage/requests?limit=$limit');

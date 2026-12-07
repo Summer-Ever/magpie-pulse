@@ -14,16 +14,36 @@ class AppState extends ChangeNotifier {
     this.settings, {
     this.quotaPrefs = const QuotaPrefs(),
     this.hideAccounts = false,
+    this.period = 'today',
   }) : api = MagpieApi(settings.servers, settings.key);
 
   AppSettings settings;
   MagpieApi api;
   QuotaPrefs quotaPrefs;
   bool hideAccounts;
+  String period;
 
   static Future<bool> loadHideAccounts() async {
     final p = await SharedPreferences.getInstance();
     return p.getBool('hideAccounts') ?? false;
+  }
+
+  static Future<String> loadPeriod() async {
+    final p = await SharedPreferences.getInstance();
+    final v = p.getString('period');
+    return periodLabels.containsKey(v) ? v! : 'today';
+  }
+
+  Future<void> setPeriod(String next) async {
+    if (next == period) return;
+    period = next;
+    today = null;
+    todayAt = null;
+    todayError = null;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    await p.setString('period', period);
+    await loadToday();
   }
 
   Future<void> toggleAccounts() async {
@@ -87,7 +107,7 @@ class AppState extends ChangeNotifier {
   Future<void> loadToday() async {
     if (!ready) return;
     try {
-      today = await api.today();
+      today = await api.usage(period: period);
       todayAt = DateTime.now();
       todayError = null;
       connectError = null;

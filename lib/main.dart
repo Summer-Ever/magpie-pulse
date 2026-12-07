@@ -11,19 +11,27 @@ Future<void> main() async {
   final settings = await AppSettings.load();
   final quotaPrefs = await QuotaPrefs.load();
   final hideAccounts = await AppState.loadHideAccounts();
-  runApp(PulseApp(initial: settings, quotaPrefs: quotaPrefs, hideAccounts: hideAccounts));
+  final period = await AppState.loadPeriod();
+  runApp(PulseApp(
+    initial: settings,
+    quotaPrefs: quotaPrefs,
+    hideAccounts: hideAccounts,
+    period: period,
+  ));
 }
 
 class PulseApp extends StatefulWidget {
   final AppSettings initial;
   final QuotaPrefs quotaPrefs;
   final bool hideAccounts;
+  final String period;
 
   const PulseApp({
     super.key,
     required this.initial,
     required this.quotaPrefs,
     required this.hideAccounts,
+    this.period = 'today',
   });
 
   @override
@@ -35,6 +43,7 @@ class _PulseAppState extends State<PulseApp> {
     widget.initial,
     quotaPrefs: widget.quotaPrefs,
     hideAccounts: widget.hideAccounts,
+    period: widget.period,
   );
 
   @override

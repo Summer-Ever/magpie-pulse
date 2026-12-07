@@ -8,6 +8,7 @@ import 'theme.dart';
 class SectionCard extends StatelessWidget {
   final String title;
   final String? caption;
+  final Widget? captionWidget;
   final Widget? trailing;
   final Widget child;
   final EdgeInsets padding;
@@ -16,6 +17,7 @@ class SectionCard extends StatelessWidget {
     super.key,
     required this.title,
     this.caption,
+    this.captionWidget,
     this.trailing,
     required this.child,
     this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 16),
@@ -41,7 +43,10 @@ class SectionCard extends StatelessWidget {
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                               color: context.textColor)),
-                      if (caption != null) ...[
+                      if (captionWidget != null) ...[
+                        const SizedBox(height: 2),
+                        captionWidget!,
+                      ] else if (caption != null) ...[
                         const SizedBox(height: 2),
                         Text(caption!,
                             style: TextStyle(fontSize: 11.5, color: context.subColor)),
@@ -56,6 +61,77 @@ class SectionCard extends StatelessWidget {
             child,
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A dropdown that matches the app's panels: rounded, bordered, using the
+/// card colour, with the selected row in the accent colour. The stock menu
+/// reads as a foreign surface beside the rest of the UI.
+class PulseMenuButton<T> extends StatelessWidget {
+  final T? value;
+  final List<(T, String)> options;
+  final ValueChanged<T> onSelected;
+  final Widget child;
+  final String tooltip;
+
+  const PulseMenuButton({
+    super.key,
+    required this.value,
+    required this.options,
+    required this.onSelected,
+    required this.child,
+    this.tooltip = '',
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      type: MaterialType.transparency,
+      child: PopupMenuButton<T>(
+        initialValue: value,
+        onSelected: onSelected,
+        tooltip: tooltip,
+        position: PopupMenuPosition.under,
+        padding: EdgeInsets.zero,
+        color: context.card,
+        elevation: 10,
+        shadowColor: Colors.black.withValues(alpha: 0.22),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: context.line),
+        ),
+        itemBuilder: (context) => [
+          for (final (v, label) in options)
+            PopupMenuItem<T>(
+              value: v,
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 18,
+                    child: v == value
+                        ? Icon(Icons.check_rounded, size: 16, color: context.accent)
+                        : null,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: v == value ? FontWeight.w600 : FontWeight.w500,
+                      color: v == value ? context.accent : context.textColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+        child: child,
       ),
     );
   }
@@ -266,8 +342,9 @@ class LoadingBlock extends StatelessWidget {
 
 class MiniBars extends StatefulWidget {
   final List<SeriesPoint> points;
+  final String bucket;
 
-  const MiniBars(this.points, {super.key});
+  const MiniBars(this.points, {super.key, this.bucket = 'hour'});
 
   @override
   State<MiniBars> createState() => _MiniBarsState();
@@ -329,7 +406,8 @@ class _MiniBarsState extends State<MiniBars> {
                 style: TextStyle(fontSize: 10, color: context.subColor)),
             const Spacer(),
             Text(
-              '${point.label} 时 · ${point.calls} 次 · ${point.errors > 0 ? '错 ${point.errors}' : fmtCost(point.cost)}',
+              '${point.label} ${bucketUnit(widget.bucket)} · ${point.calls} 次 · '
+              '${point.errors > 0 ? '错 ${point.errors}' : fmtCost(point.cost)}',
               style: TextStyle(
                   fontSize: 11.5,
                   color: point.errors > 0 ? context.bad : context.subColor,

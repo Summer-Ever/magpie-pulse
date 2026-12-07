@@ -22,9 +22,14 @@ void main() {
   test('compact numbers read well', () {
     expect(compactNum(0), '0');
     expect(compactNum(999), '999');
-    expect(compactNum(1725), '1725');
-    expect(compactNum(12862), '1.3万');
+    expect(compactNum(1000), '1k');
+    expect(compactNum(1725), '1.7k');
+    expect(compactNum(9999), '10k');
+    expect(compactNum(12862), '12.9k');
+    expect(compactNum(123456), '123.5k');
+    expect(compactNum(999999), '1M');
     expect(compactNum(3456789), '3.46M');
+    expect(compactNum(2500000000), '2.5B');
   });
 
   test('cost formatting', () {
@@ -92,6 +97,21 @@ void main() {
     expect(b.calls, 670);
   });
 
+  test('model breakdown tokens can include or exclude cache', () {
+    final b = Breakdown.fromJson({
+      'name': 'claude-sonnet',
+      'provider': 'anthropic',
+      'calls': 3,
+      'input': 100,
+      'output': 20,
+      'cache_read': 900,
+      'cache_write': 40,
+    });
+    expect(b.tokensWithoutCache, 120);
+    expect(b.cacheTokens, 940);
+    expect(b.tokensWithCache, 1060);
+  });
+
   test('account names are readable and fully maskable', () {
     expect(accountName('iam::9ff44a61:user:xiazhen3389'), 'xiazhen3389');
     expect(accountName('natsushin2023@gmail.com'), 'natsushin2023@gmail.com');
@@ -109,6 +129,7 @@ void main() {
       'output': 10,
       'cache_read': 900,
       'cache_write': 50,
+      'bucket': 'day',
       'series': [],
       'agents': [],
       'models': [],
@@ -117,6 +138,19 @@ void main() {
     expect(u.input, 100);
     expect(u.output, 10);
     expect(u.cacheTokens, 950);
+    expect(u.bucket, 'day');
+  });
+
+  test('period and bucket labels read well', () {
+    expect(periodLabel('today'), '今日');
+    expect(periodLabel('7d'), '近 7 天');
+    expect(periodLabel('30d'), '近 30 天');
+    expect(periodLabel('all'), '全部');
+    expect(bucketUnit('hour'), '时');
+    expect(bucketUnit('day'), '日');
+    expect(bucketUnit('week'), '周');
+    expect(bucketName('hour'), '小时');
+    expect(bucketName('day'), '天');
   });
 
   test('settings keep a primary and an optional backup endpoint', () {

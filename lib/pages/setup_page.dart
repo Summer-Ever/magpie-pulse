@@ -142,7 +142,7 @@ class _SetupPageState extends State<SetupPage> {
             if (connected)
               Expanded(
                 child: Text(
-                  '今日 ${fullNum(s.today!.calls)} 次 · 更新于 ${ago(s.todayAt)}',
+                  '${periodLabel(s.period)} ${fullNum(s.today!.calls)} 次 · 更新于 ${ago(s.todayAt)}',
                   style: TextStyle(fontSize: 12, color: context.subColor),
                   overflow: TextOverflow.ellipsis,
                 ),
